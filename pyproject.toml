@@ -1,5 +1,5 @@
 [tool.poetry]
-name = "HM_response
+name = "HM_response"
 version = "0.1.0"
 description = "Response implementation for HM ecosystem"
 authors = ["sato96 <samtozzi.st@gmail.com>"]
