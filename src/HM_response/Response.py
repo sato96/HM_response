@@ -1,12 +1,11 @@
 import json
 import base64
 from pathlib import Path
-from flask import make_response
 
 
 class MsgResponse:
     def __init__(self, status, data, response="", img_path=None, video_path=None, audio_path=None, 
-                 img_base64=None, video_base64=None, audio_base64=None, status_code=None):
+                 img_base64=None, video_base64=None, audio_base64=None, status_code=None, extra=None):
         '''Class that represents HM response content
         
         Args:
@@ -20,6 +19,8 @@ class MsgResponse:
             video_base64: Video already in base64 format (skip file reading)
             audio_base64: Audio already in base64 format (skip file reading)
             status_code: HTTP status code
+            extra: dict opzionale di chiavi aggiuntive di primo livello (es. {"results": [...]}),
+                   aggiunte all'output di dict()/json() senza toccare status/data/response
         '''
         self.__status_code = status_code
         self.__data = data
@@ -31,6 +32,15 @@ class MsgResponse:
         self.__img_base64 = img_base64
         self.__video_base64 = video_base64
         self.__audio_base64 = audio_base64
+        self.__extra = dict(extra) if extra else {}
+
+    @property
+    def extra(self):
+        return self.__extra
+
+    @extra.setter
+    def extra(self, value):
+        self.__extra = dict(value) if value else {}
 
     # Getter and Setter for status_code
     @property
@@ -187,6 +197,8 @@ class MsgResponse:
             response_data["img_path"] = self.__img_path
             response_data["video_path"] = self.__video_path
             response_data["audio_path"] = self.__audio_path
+        for k, v in self.__extra.items():
+            response_data.setdefault(k, v)      # mai sovrascrivere le chiavi standard
         return response_data
 
     def flask_response(self, status_code=None, include_media_base64=True):
@@ -200,14 +212,25 @@ class MsgResponse:
             self.__status_code = status_code
         
 
+        from flask import make_response   # import lazy: il modulo si importa anche senza Flask
         flask_resp = make_response(self.json(include_media_base64=include_media_base64), self.__status_code or 200)
         flask_resp.headers['Content-Type'] = 'application/json'
         return flask_resp
+
+    def fastapi_response(self, status_code=None, include_media_base64=True):
+        '''Come flask_response() ma per FastAPI/Starlette (import lazy)'''
+        from fastapi.responses import JSONResponse
+        if status_code is not None:
+            self.__status_code = status_code
+        return JSONResponse(self.dict(include_media_base64=include_media_base64),
+                            status_code=self.__status_code or 200)
 
     @staticmethod
     def from_json(json_data):
         '''Create a MsgResponse object from a json object'''
         data = json.loads(json_data)
+        known = {"status", "data", "response", "img_path", "video_path", "audio_path", "img_base64",
+                 "video_base64", "audio_base64", "status_code"}
         return MsgResponse(
             status=data.get("status"),
             data=data.get("data"),
@@ -218,5 +241,6 @@ class MsgResponse:
             img_base64=data.get("img_base64"),
             video_base64=data.get("video_base64"),
             audio_base64=data.get("audio_base64"),
-            status_code=data.get("status_code")
+            status_code=data.get("status_code"),
+            extra={k: v for k, v in data.items() if k not in known}
         )
