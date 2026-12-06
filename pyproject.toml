@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "HM_response"
-version = "0.1.0"
+version = "0.2.0"
 description = "Response implementation for HM ecosystem"
 authors = ["sato96 <samtozzi.st@gmail.com>"]
 license = "MIT"
